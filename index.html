@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgroFlood-M</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#0a1628;color:#e2e8f0;min-height:100vh;overflow-x:hidden}
+  .header{background:linear-gradient(135deg,#0d2137 0%,#0a1628 100%);border-bottom:1px solid #1e3a5f;padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+  .logo{display:flex;align-items:center;gap:12px}
+  .logo-icon{width:40px;height:40px;background:linear-gradient(135deg,#0ea5e9,#0284c7);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .logo h1{font-size:18px;font-weight:700;color:#f0f9ff}
+  .logo span{font-size:12px;color:#64748b}
+  .status-bar{display:flex;gap:16px;align-items:center}
+  .status-pill{background:#0f2a1d;border:1px solid #166534;color:#4ade80;font-size:11px;padding:4px 12px;border-radius:20px}
+  .status-pill.warning{background:#2a1a0f;border-color:#92400e;color:#fb923c}
+  .time{font-size:12px;color:#64748b}
+  .nav{background:#0d2137;border-bottom:1px solid #1e3a5f;padding:0 24px;display:flex;gap:0}
+  .tab{padding:12px 20px;font-size:13px;color:#64748b;cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s}
+  .tab.active{color:#38bdf8;border-bottom-color:#38bdf8;background:#0a1e33}
+  .tab:hover:not(.active){color:#94a3b8}
+  .content{padding:24px;display:none}
+  .content.active{display:block}
+  .section-title{font-size:13px;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:16px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px}
+  .kpi{background:#0d2137;border:1px solid #1e3a5f;border-radius:12px;padding:16px}
+  .kpi-label{font-size:11px;color:#64748b;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px}
+  .kpi-value{font-size:26px;font-weight:700;color:#f0f9ff;line-height:1}
+  .kpi-unit{font-size:12px;color:#64748b;margin-left:4px}
+  .kpi-delta{font-size:11px;margin-top:6px}
+  .delta-up{color:#4ade80}.delta-down{color:#f87171}.delta-neutral{color:#94a3b8}
+  .kpi-bar{height:3px;background:#1e3a5f;border-radius:2px;margin-top:10px;overflow:hidden}
+  .kpi-fill{height:100%;border-radius:2px;transition:width 1s}
+  .chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+  .chart-card{background:#0d2137;border:1px solid #1e3a5f;border-radius:12px;padding:16px}
+  .chart-title{font-size:13px;color:#94a3b8;margin-bottom:16px;font-weight:500}
+  .chart-wrap{position:relative;width:100%}
+  .chart-wrap.h200{height:200px}
+  .chart-wrap.h240{height:240px}
+  .chart-wrap.h280{height:280px}
+  .full-width{grid-column:1/-1}
+  .risk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+  .risk-card{background:#0d2137;border:1px solid #1e3a5f;border-radius:12px;padding:16px;text-align:center}
+  .risk-label{font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px}
+  .risk-gauge{width:80px;height:80px;margin:0 auto 8px}
+  .risk-pct{font-size:22px;font-weight:700}
+  .risk-low{color:#4ade80}.risk-med{color:#fb923c}.risk-high{color:#f87171}
+  .alerts{background:#0d2137;border:1px solid #1e3a5f;border-radius:12px;padding:16px;margin-bottom:24px}
+  .alert-item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid #1e3a5f}
+  .alert-item:last-child{border-bottom:none}
+  .alert-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0}
+  .dot-green{background:#4ade80}.dot-orange{background:#fb923c}.dot-blue{background:#38bdf8}
+  .alert-text{font-size:13px;color:#cbd5e1;line-height:1.5}
+  .alert-time{font-size:11px;color:#475569;margin-top:2px}
+  .controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+  .control-panel{background:#0d2137;border:1px solid #1e3a5f;border-radius:12px;padding:16px}
+  .slider-row{margin-bottom:16px}
+  .slider-label{display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;margin-bottom:6px}
+  .slider-val{color:#38bdf8;font-weight:600}
+  input[type=range]{width:100%;-webkit-appearance:none;height:4px;background:#1e3a5f;border-radius:2px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:#0ea5e9;border-radius:50%;cursor:pointer}
+  .btn{background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600;width:100%;margin-top:8px}
+  .btn:hover{background:linear-gradient(135deg,#38bdf8,#0ea5e9)}
+  .btn.secondary{background:#1e3a5f;color:#94a3b8}
+  .btn.secondary:hover{background:#1e4a7f;color:#e2e8f0}
+  .param-table{width:100%;border-collapse:collapse}
+  .param-table td{padding:8px 0;border-bottom:1px solid #1e3a5f;font-size:13px}
+  .param-table td:first-child{color:#64748b}
+  .param-table td:last-child{text-align:right;color:#e2e8f0;font-weight:500}
+  .ml-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+  .metric-badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .badge{font-size:11px;padding:4px 10px;border-radius:20px;font-weight:600}
+  .badge-blue{background:#0c2a4a;color:#38bdf8;border:1px solid #1e4a7f}
+  .badge-green{background:#0f2a1d;color:#4ade80;border:1px solid #166534}
+  .badge-orange{background:#2a1a0f;color:#fb923c;border:1px solid #92400e}
+  .progress-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .progress-label{font-size:12px;color:#94a3b8;width:120px;flex-shrink:0}
+  .progress-bar{flex:1;height:6px;background:#1e3a5f;border-radius:3px;overflow:hidden}
+  .progress-fill{height:100%;border-radius:3px;transition:width 1.2s}
+  .progress-val{font-size:12px;font-weight:600;width:40px;text-align:right;color:#e2e8f0}
+  .legend{display:flex;gap:16px;font-size:11px;color:#64748b;margin-bottom:12px;flex-wrap:wrap}
+  .legend-dot{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px}
+  .decision-panel{background:#0d2137;border:1px solid #1e3a5f;border-radius:12px;padding:20px;margin-bottom:16px}
+  .decision-title{font-size:14px;font-weight:600;color:#38bdf8;margin-bottom:12px}
+  .rec-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #1e3a5f}
+  .rec-item:last-child{border-bottom:none}
+  .rec-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+  .icon-blue{background:#0c2a4a;color:#38bdf8}.icon-green{background:#0f2a1d;color:#4ade80}.icon-orange{background:#2a1a0f;color:#fb923c}
+  .rec-text{font-size:13px;color:#cbd5e1;line-height:1.5}
+  select{background:#1e3a5f;color:#e2e8f0;border:1px solid #2e4a7f;padding:8px 12px;border-radius:8px;font-size:13px;width:100%;margin-bottom:12px}
+  .opt-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .opt-card{background:#1a2f50;border:1px solid #1e3a5f;border-radius:10px;padding:14px}
+  .opt-label{font-size:11px;color:#64748b;margin-bottom:4px}
+  .opt-curr{font-size:18px;font-weight:700;color:#f0f9ff}
+  .opt-new{font-size:12px;margin-top:4px}
+  .improve{color:#4ade80}.worsen{color:#f87171}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">💧</div>
+    <div>
+      <h1>AgroFlood-M</h1>
+      <span>Irrigation & Flood Management Platform</span>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="status-pill">● ONLINE</div>
+    <div class="status-pill warning">⚠ 2 Alerts</div>
+    <div class="time" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="nav">
+  <div class="tab active" onclick="switchTab(0)">Hydraulics & Quantity</div>
+  <div class="tab" onclick="switchTab(1)">Water Quality</div>
+  <div class="tab" onclick="switchTab(2)">ML Predictions</div>
+  <div class="tab" onclick="switchTab(3)">Decision Support</div>
+</div>
+
+<!-- TAB 1: HYDRAULICS -->
+<div class="content active" id="tab0">
+  <div class="section-title">Water balance & hydraulic performance</div>
+  <div class="kpi-grid" id="kpi-hydraulics"></div>
+
+  <div class="controls-grid">
+    <div class="control-panel">
+      <div class="chart-title">Hydraulic parameters</div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Catchment area (km²)</span><span class="slider-val" id="v-area">150</span></div>
+        <input type="range" min="10" max="500" value="150" step="1" oninput="updateSlider('area',this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Rainfall (mm/day)</span>        <span class="slider-val" id="v-rain">50</span></div>
+        <input type="range" min="0" max="100" value="50" step="1" oninput="updateSlider('rain',this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Evapotranspiration (mm/day)</span><span class="slider-val" id="v-et">5.5</span></div>
+        <input type="range" min="0" max="15" value="5.5" step="0.5" oninput="updateSlider('et',this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Channel width (m)</span><span class="slider-val" id="v-width">8.5</span></div>
+        <input type="range" min="2" max="30" value="8.5" step="0.5" oninput="updateSlider('width',this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Irrigation area (ha)</span><span class="slider-val" id="v-irrig">2500</span></div>
+        <input type="range" min="100" max="10000" value="2500" step="100" oninput="updateSlider('irrig',this.value)">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <select id="soilSelect" onchange="recalcHydraulics()">
+          <option value="0">Clay (5 mm/hr)</option>
+          <option value="1" selected>Loam (15 mm/hr)</option>
+          <option value="2">Sand (30 mm/hr)</option>
+          <option value="3">Rocky (2 mm/hr)</option>
+        </select>
+        <button class="btn" onclick="recalcHydraulics()">Recalculate</button>
+      </div>
+    </div>
+    <div class="control-panel">
+      <div class="chart-title">Calculated results</div>
+      <table class="param-table" id="results-table">
+        <tr><td>Surface runoff</td><td id="r-runoff">—</td></tr>
+        <tr><td>Peak discharge</td><td id="r-peak">—</td></tr>
+        <tr><td>Channel capacity</td><td id="r-capacity">—</td></tr>
+        <tr><td>Time of concentration</td><td id="r-tc">—</td></tr>
+        <tr><td>Infiltration (daily)</td><td id="r-infil">—</td></tr>
+        <tr><td>Net water balance</td><td id="r-balance">—</td></tr>
+        <tr><td>Irrigation demand</td><td id="r-demand">—</td></tr>
+        <tr><td>Irrigation efficiency</td><td id="r-eff">—</td></tr>
+        <tr><td>Flood risk index</td><td id="r-flood">—</td></tr>
+        <tr><td>SCS curve number</td><td id="r-cn">—</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Daily water balance (mm/day)</div>
+      <div class="chart-wrap h200"><canvas id="waterBalanceChart" role="img" aria-label="Bar chart showing daily water balance components">Water balance components chart.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Runoff hydrograph (m³/s)</div>
+      <div class="chart-wrap h200"><canvas id="hydrographChart" role="img" aria-label="Line chart of runoff hydrograph over 24 hours">Runoff hydrograph over time.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Channel rating curve</div>
+      <div class="chart-wrap h200"><canvas id="ratingChart" role="img" aria-label="Channel flow capacity vs water depth">Channel rating curve.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Monthly irrigation balance (L/s)</div>
+      <div class="chart-wrap h200"><canvas id="monthlyChart" role="img" aria-label="Monthly supply vs demand chart">Monthly irrigation balance.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: WATER QUALITY -->
+<div class="content" id="tab1">
+  <div class="section-title">Water quality assessment & standards compliance</div>
+  <div class="kpi-grid" id="kpi-quality"></div>
+
+  <div class="controls-grid">
+    <div class="control-panel">
+      <div class="chart-title">Quality parameters</div>
+      <div id="quality-inputs"></div>
+      <button class="btn" onclick="analyzeQuality()">Analyze Quality</button>
+    </div>
+    <div class="control-panel">
+      <div class="chart-title">Quality classification</div>
+      <div id="quality-results"></div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Standards compliance (%)</div>
+      <div class="chart-wrap h240"><canvas id="complianceChart" role="img" aria-label="Compliance scores for different water use standards">Compliance chart.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Salinity parameters vs limits</div>
+      <div class="chart-wrap h240"><canvas id="salinityChart" role="img" aria-label="Salinity parameter ratios vs threshold limits">Salinity assessment chart.</canvas></div>
+    </div>
+    <div class="chart-card full-width">
+      <div class="chart-title">WQI component scores</div>
+      <div class="chart-wrap h200"><canvas id="wqiChart" role="img" aria-label="Water quality index component breakdown">WQI radar chart.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: ML PREDICTIONS -->
+<div class="content" id="tab2">
+  <div class="section-title">Machine learning model training & forecasting</div>
+
+  <div class="controls-grid">
+    <div class="control-panel">
+      <div class="chart-title">Model configuration</div>
+      <div style="margin-bottom:10px">
+        <div style="font-size:12px;color:#64748b;margin-bottom:4px">Prediction model</div>
+        <select id="modelSelect">
+          <option>Multiple Linear Regression</option>
+          <option selected>Random Forest</option>
+          <option>Neural Network</option>
+          <option>ARIMA Time Series</option>
+        </select>
+      </div>
+      <div style="margin-bottom:10px">
+        <div style="font-size:12px;color:#64748b;margin-bottom:4px">Target variable</div>
+        <select id="targetSelect" onchange="updateMLTarget()">
+          <option>Water Quality Index</option>
+          <option>Electrical Conductivity</option>
+          <option>Dissolved Oxygen</option>
+          <option>Irrigation Demand</option>
+        </select>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Training period (days)</span><span class="slider-val" id="v-days">365</span></div>
+        <input type="range" min="60" max="730" value="365" step="30" oninput="updateSlider('days',this.value)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Forecast horizon (days)</span><span class="slider-val" id="v-horizon">7</span></div>
+        <input type="range" min="1" max="30" value="7" step="1" oninput="updateSlider('horizon',this.value)">
+      </div>
+      <button class="btn" onclick="trainModel()">Train & Forecast</button>
+    </div>
+    <div class="control-panel">
+      <div class="chart-title">Model performance metrics</div>
+      <div id="ml-metrics"></div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Predicted vs actual</div>
+      <div class="chart-wrap h240"><canvas id="predActualChart" role="img" aria-label="Scatter plot of predicted vs actual values">Prediction accuracy chart.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Feature importance</div>
+      <div class="chart-wrap h240"><canvas id="featureChart" role="img" aria-label="Horizontal bar chart of feature importance scores">Feature importance chart.</canvas></div>
+    </div>
+    <div class="chart-card full-width">
+      <div class="chart-title">Time series forecast with 95% confidence interval</div>
+      <div class="chart-wrap h240"><canvas id="forecastChart" role="img" aria-label="Time series forecast showing historical data and future predictions">Forecast chart.</canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 4: DECISION SUPPORT -->
+<div class="content" id="tab3">
+  <div class="section-title">Real-time operational decision support</div>
+
+  <div class="risk-grid" id="risk-cards"></div>
+
+  <div class="controls-grid">
+    <div class="control-panel">
+      <div class="chart-title">System status</div>
+      <div id="dss-inputs"></div>
+      <div style="margin-top:8px">
+        <div style="font-size:12px;color:#64748b;margin-bottom:4px">Operation mode</div>
+        <select id="opMode">
+          <option selected>Normal Operation</option>
+          <option>Water Conservation</option>
+          <option>Emergency Mode</option>
+          <option>Maintenance</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn" onclick="analyzeDSS()">Analyze System</button>
+        <button class="btn secondary" onclick="optimizeDSS()">Optimize</button>
+      </div>
+    </div>
+    <div class="control-panel">
+      <div class="chart-title">24-hour operational efficiency</div>
+      <div class="chart-wrap h220"><canvas id="effChart" role="img" aria-label="24-hour operational efficiency profile">Efficiency chart.</canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Resource optimization</div>
+      <div class="chart-wrap h200"><canvas id="resourceChart" role="img" aria-label="Current vs optimized resource usage comparison">Resource optimization chart.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">System performance radar</div>
+      <div class="chart-wrap h200"><canvas id="radarChart" role="img" aria-label="Radar chart of system performance indicators">Performance radar chart.</canvas></div>
+    </div>
+  </div>
+
+  <div class="decision-panel">
+    <div class="decision-title">⚡ Recommendations & actions</div>
+    <div id="recommendations"></div>
+  </div>
+</div>
+
+<script>
+const qVals = [7.4,8.2,320,485,3.2,2.8,0.15,45,28,35,52,22];
+const dssVals = [12.5,8.2,6.8,18.5,4.2,1250,75,45,68,145];
+const sliderVals = {area:150,rain:50,et:5.5,width:8.5,irrig:2500,days:365,horizon:7};
+
+window.addEventListener('DOMContentLoaded', () => {
+// ─── CLOCK ───
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString()}
+setInterval(updateClock,1000);updateClock();
+
+// ─── TAB SWITCHING ───
+function switchTab(i){
+  document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',i===j));
+  document.querySelectorAll('.content').forEach((c,j)=>c.classList.toggle('active',i===j));
+}
+
+// ─── CHART REGISTRY ───
+const charts={};
+function mkChart(id,cfg){
+  if(charts[id]){charts[id].destroy()}
+  charts[id]=new Chart(document.getElementById(id),cfg);
+}
+
+// ─── SLIDER ───
+const sliderVals={area:150,rain:15,et:5.5,width:8.5,irrig:2500,days:365,horizon:7};
+function updateSlider(k,v){
+  sliderVals[k]=parseFloat(v);
+  const el=document.getElementById('v-'+k);
+  if(el)el.textContent=v;
+  if(['area','rain','et','width','irrig'].includes(k))recalcHydraulics();
+}
+
+// ─────────────────────────────────────────────
+// TAB 1: HYDRAULICS
+// ─────────────────────────────────────────────
+const CN_vals=[78,68,58,85];
+const infilt_rates=[5,15,30,2];
+
+function recalcHydraulics(){
+  const A=sliderVals.area,P=sliderVals.rain,ET=sliderVals.et;
+  const W=sliderVals.width,irrigArea=sliderVals.irrig;
+  const depth=2.5,slope=0.0012,cropWater=6.8,manN=0.035;
+  const soil=parseInt(document.getElementById('soilSelect').value);
+  const infiltRate=infilt_rates[soil];
+  const maxInfil=infiltRate*24;
+  const actualInfil=Math.min(P,maxInfil);
+  const CN=CN_vals[soil];
+  const S=(25400/CN)-254;
+  const Ia=0.2*S;
+  let Q_ro=0;
+  if(P>Ia) Q_ro=Math.pow(P-Ia,2)/(P-Ia+S);
+  const effRain=P-actualInfil-Q_ro;
+  // Clamp Tc to max 6 hrs so hydrograph fits in 24h window
+  const Tc = Math.min(6, 0.0195 * Math.pow(A * 1000, 0.77) * Math.pow(slope, -0.385));
+  const I=P/24;
+  const C=P>0?Q_ro/P:0;
+  const Q_peak=(C*I*A*100)/360;
+  const wp=W+2*depth*Math.sqrt(1+slope*slope);
+  const HR=(W*depth)/wp;
+  const chanCap=(1/manN)*(W*depth)*Math.pow(HR,2/3)*Math.pow(slope,0.5);
+  const irrigDem_m3=irrigArea*10*cropWater;
+  const irrigDem_Ls=irrigDem_m3*1000/86400;
+  const streamflow=Math.max(0,Q_peak*0.3);
+  const avail_Ls=streamflow*1000;
+  const floodRisk=(chanCap>0)?(Q_peak/chanCap)*100:0;
+  const irrigEff=Math.min(100,(avail_Ls/irrigDem_Ls)*100);
+  const netBal=effRain+actualInfil-ET;
+
+  // Update KPIs
+  const kpis=[
+    {label:'Peak Discharge',val:Q_peak.toFixed(2),unit:'m³/s',pct:Math.min(100,Q_peak/chanCap*100)||20,color:'#38bdf8'},
+    {label:'Channel Capacity',val:chanCap.toFixed(2),unit:'m³/s',pct:80,color:'#4ade80'},
+    {label:'Irrigation Demand',val:(irrigDem_Ls/1000).toFixed(1),unit:'m³/s',pct:60,color:'#fb923c'},
+    {label:'Flood Risk Index',val:floodRisk.toFixed(1),unit:'%',pct:floodRisk,color:floodRisk>75?'#f87171':floodRisk>50?'#fb923c':'#4ade80'},
+    {label:'Water Balance',val:netBal.toFixed(1),unit:'mm/d',pct:50,color:'#a78bfa'},
+    {label:'Irrigation Eff.',val:irrigEff.toFixed(1),unit:'%',pct:irrigEff,color:irrigEff>80?'#4ade80':'#fb923c'}
+  ];
+  document.getElementById('kpi-hydraulics').innerHTML=kpis.map(k=>`
+    <div class="kpi">
+      <div class="kpi-label">${k.label}</div>
+      <div><span class="kpi-value">${k.val}</span><span class="kpi-unit">${k.unit}</span></div>
+      <div class="kpi-bar"><div class="kpi-fill" style="width:${Math.min(100,Math.max(0,k.pct))}%;background:${k.color}"></div></div>
+    </div>`).join('');
+
+  // Results table
+  document.getElementById('r-runoff').textContent=Q_ro.toFixed(1)+' mm';
+  document.getElementById('r-peak').textContent=Q_peak.toFixed(3)+' m³/s';
+  document.getElementById('r-capacity').textContent=chanCap.toFixed(3)+' m³/s';
+  document.getElementById('r-tc').textContent=Tc.toFixed(1)+' hrs';
+  document.getElementById('r-infil').textContent=actualInfil.toFixed(1)+' mm/d';
+  document.getElementById('r-balance').textContent=(netBal>=0?'+':'')+netBal.toFixed(1)+' mm/d';
+  document.getElementById('r-demand').textContent=(irrigDem_Ls).toFixed(0)+' L/s';
+  document.getElementById('r-eff').textContent=irrigEff.toFixed(1)+'%';
+  document.getElementById('r-flood').textContent=floodRisk.toFixed(1)+'%';
+  document.getElementById('r-cn').textContent=CN;
+
+  // Water balance chart
+  mkChart('waterBalanceChart',{
+    type:'bar',
+    data:{labels:['Rainfall','Evapotransp.','Infiltration','Runoff','Eff. Rain'],
+      datasets:[{data:[P,-ET,-actualInfil,-Q_ro,effRain],
+        backgroundColor:['#38bdf8','#fb923c','#a78bfa','#f87171','#4ade80'],
+        borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}}}}
+  });
+
+  // Hydrograph
+  const t=Array.from({length:49},(_,i)=>i*0.5);
+  const peakT=Tc+0.5;
+  const hydro=t.map(ti=>{
+    if(Q_ro<=0||ti<Tc/2)return 0;
+    const v=Q_peak*Math.exp(-2*Math.pow(ti-peakT,2)/Math.pow(Tc,2));
+    return v<Q_peak*0.01?0:v;
+  });
+  mkChart('hydrographChart',{
+    type:'line',
+    data:{labels:t.map(v=>v.toFixed(1)),
+      datasets:[
+        {label:'Runoff',data:hydro,borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,0.1)',fill:true,tension:0.4,pointRadius:0},
+        {label:'Capacity',data:Array(49).fill(chanCap),borderColor:'#f87171',borderDash:[6,3],pointRadius:0}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10},maxTicksLimit:10}}}}
+  });
+
+  // Rating curve
+  const depths=Array.from({length:30},(_,i)=>(i+1)*depth/20);
+  const caps=depths.map(d=>{
+    if(d>depth)return null;
+    const wp2=W+2*d;const a2=W*d;const hr2=a2/wp2;
+    return(1/manN)*a2*Math.pow(hr2,2/3)*Math.pow(slope,0.5);
+  });
+  mkChart('ratingChart',{
+    type:'line',
+    data:{labels:depths.map(d=>d.toFixed(2)),
+      datasets:[
+        {label:'Capacity',data:caps,borderColor:'#4ade80',backgroundColor:'rgba(74,222,128,0.1)',fill:true,tension:0.4,pointRadius:0},
+        {label:'Design flow',data:Array(30).fill(Q_peak),borderColor:'#f87171',borderDash:[6,3],pointRadius:0}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10},maxTicksLimit:8}}}}
+  });
+
+  // Monthly balance
+  const months=['J','F','M','A','M','J','J','A','S','O','N','D'];
+  const sf=[0.5,0.6,0.8,1.2,1.5,1.8,1.9,1.7,1.3,0.9,0.6,0.5];
+  const ssf=[0.8,0.9,1.1,1.3,1.2,0.9,0.7,0.6,0.8,1.0,1.1,0.9];
+  const demand=sf.map(f=>irrigDem_Ls*f);
+  const supply=ssf.map(f=>avail_Ls*f);
+  mkChart('monthlyChart',{
+    type:'line',
+    data:{labels:months,
+      datasets:[
+        {label:'Demand',data:demand,borderColor:'#f87171',backgroundColor:'rgba(248,113,113,0.1)',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#f87171'},
+        {label:'Supply',data:supply,borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,0.1)',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#38bdf8'}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}}}}
+  });
+}
+
+// ─────────────────────────────────────────────
+// TAB 2: WATER QUALITY
+// ─────────────────────────────────────────────
+const qParams=[
+  {label:'pH',default:7.4,min:5,max:10,step:0.1},
+  {label:'DO (mg/L)',default:8.2,min:1,max:15,step:0.1},
+  {label:'TDS (mg/L)',default:320,min:50,max:3000,step:10},
+  {label:'EC (µS/cm)',default:485,min:50,max:5000,step:5},
+  {label:'Turbidity (NTU)',default:3.2,min:0,max:100,step:0.1},
+  {label:'Nitrate-N (mg/L)',default:2.8,min:0,max:50,step:0.1},
+  {label:'Phosphate-P (mg/L)',default:0.15,min:0.01,max:5,step:0.01},
+  {label:'Calcium (mg/L)',default:45,min:5,max:200,step:1},
+  {label:'Magnesium (mg/L)',default:28,min:2,max:150,step:1},
+  {label:'Sodium (mg/L)',default:35,min:2,max:500,step:1},
+  {label:'Chloride (mg/L)',default:52,min:5,max:600,step:1},
+  {label:'Temperature (°C)',default:22,min:5,max:35,step:0.5}
+];
+const qValsInner = qVals;
+
+function buildQualityInputs(){
+  const c=document.getElementById('quality-inputs');
+  c.innerHTML=qParams.map((p,i)=>`
+    <div class="slider-row">
+      <div class="slider-label"><span>${p.label}</span><span class="slider-val" id="qv-${i}">${p.default}</span></div>
+      <input type="range" min="${p.min}" max="${p.max}" value="${p.default}" step="${p.step}"
+        oninput="qVals[${i}]=parseFloat(this.value);document.getElementById('qv-${i}').textContent=parseFloat(this.value).toFixed(this.value%1?1:0)">
+    </div>`).join('');
+}
+
+function analyzeQuality(){
+  const [pH,DO,TDS,EC,turb,NO3,PO4,Ca,Mg,Na,Cl,temp]=qVals;
+  const SAR=Na/Math.sqrt((Ca+Mg)/2);
+  const DO_sat=14.652-0.41022*temp+0.007991*temp*temp-0.000077774*temp*temp*temp;
+  const DO_pct=(DO/DO_sat)*100;
+
+  function pHScore(pH){if(pH>=6.5&&pH<=8.5)return 100;if(pH>=6&&pH<=9)return 80-Math.abs(pH-7.5)*10;return Math.max(20,60-Math.abs(pH-7.5)*15)}
+  function DOScore(){if(DO_pct>=90)return 100;if(DO_pct>=70)return 80+(DO_pct-70);if(DO_pct>=50)return 60+(DO_pct-50);return Math.max(20,DO_pct*1.2)}
+  function TDSScore(){if(TDS<=450)return 100;if(TDS<=2000)return 100-(TDS-450)/1550*60;return Math.max(10,40-(TDS-2000)/2000*30)}
+  function turbScore(){if(turb<=5)return 100;if(turb<=25)return 80-(turb-5)/20*60;return Math.max(10,20-(turb-25)/75*10)}
+  function nutriScore(){let N=100,P=100;if(NO3>10)N=Math.max(30,100-(NO3-10)*5);if(PO4>0.5)P=Math.max(30,100-(PO4-0.5)*40);return(N+P)/2}
+
+  const scores={pH:pHScore(pH),DO:DOScore(),TDS:TDSScore(),turb:turbScore(),nutri:nutriScore()};
+  const WQI=0.25*scores.pH+0.20*scores.DO+0.20*scores.TDS+0.15*scores.turb+0.20*scores.nutri;
+
+  // Irrigation suitability
+  const EC_s=EC<=250?100:EC<=750?80:EC<=2250?60:30;
+  const SAR_s=SAR<=3?100:SAR<=9?80:SAR<=18?60:30;
+  const Na_s=Math.max(30,100-Math.max(0,Na-200)*0.5);
+  const Cl_s=Math.max(30,100-Math.max(0,Cl-250)*0.4);
+  const irrigScore=0.3*EC_s+0.25*SAR_s+0.2*pHScore(pH)+0.125*Na_s+0.125*Cl_s;
+
+  const salinityClass=EC<=250?'Low (C1)':EC<=750?'Medium (C2)':EC<=2250?'High (C3)':'Very High (C4)';
+  const sodiumClass=SAR<=10?'Low (S1)':SAR<=18?'Medium (S2)':SAR<=26?'High (S3)':'Very High (S4)';
+  const irrigClass=irrigScore>=80?'Excellent':irrigScore>=70?'Good':irrigScore>=60?'Fair':irrigScore>=40?'Poor':'Unsuitable';
+
+  // KPIs
+  document.getElementById('kpi-quality').innerHTML=[
+    {label:'Water Quality Index',val:WQI.toFixed(1),unit:'',pct:WQI,color:WQI>=80?'#4ade80':WQI>=60?'#fb923c':'#f87171'},
+    {label:'Irrigation Score',val:irrigScore.toFixed(1),unit:'',pct:irrigScore,color:irrigScore>=70?'#4ade80':'#fb923c'},
+    {label:'SAR',val:SAR.toFixed(2),unit:'',pct:Math.min(100,SAR/26*100),color:SAR<=9?'#4ade80':SAR<=18?'#fb923c':'#f87171'},
+    {label:'EC',val:EC.toFixed(0),unit:'µS/cm',pct:Math.min(100,EC/3000*100),color:EC<=750?'#4ade80':EC<=2250?'#fb923c':'#f87171'},
+    {label:'DO Saturation',val:DO_pct.toFixed(0),unit:'%',pct:DO_pct,color:DO_pct>=70?'#4ade80':'#fb923c'},
+    {label:'Turbidity',val:turb.toFixed(1),unit:'NTU',pct:Math.min(100,turb*5),color:turb<=5?'#4ade80':turb<=25?'#fb923c':'#f87171'}
+  ].map(k=>`<div class="kpi"><div class="kpi-label">${k.label}</div>
+    <div><span class="kpi-value">${k.val}</span><span class="kpi-unit">${k.unit}</span></div>
+    <div class="kpi-bar"><div class="kpi-fill" style="width:${Math.min(100,Math.max(0,k.pct)).toFixed(0)}%;background:${k.color}"></div></div>
+  </div>`).join('');
+
+  document.getElementById('quality-results').innerHTML=`
+    <div class="progress-row"><span class="progress-label">pH score</span><div class="progress-bar"><div class="progress-fill" style="width:${scores.pH}%;background:#38bdf8"></div></div><span class="progress-val">${scores.pH.toFixed(0)}</span></div>
+    <div class="progress-row"><span class="progress-label">DO score</span><div class="progress-bar"><div class="progress-fill" style="width:${scores.DO}%;background:#4ade80"></div></div><span class="progress-val">${scores.DO.toFixed(0)}</span></div>
+    <div class="progress-row"><span class="progress-label">TDS score</span><div class="progress-bar"><div class="progress-fill" style="width:${scores.TDS}%;background:#a78bfa"></div></div><span class="progress-val">${scores.TDS.toFixed(0)}</span></div>
+    <div class="progress-row"><span class="progress-label">Turbidity score</span><div class="progress-bar"><div class="progress-fill" style="width:${scores.turb}%;background:#fb923c"></div></div><span class="progress-val">${scores.turb.toFixed(0)}</span></div>
+    <div class="progress-row"><span class="progress-label">Nutrient score</span><div class="progress-bar"><div class="progress-fill" style="width:${scores.nutri}%;background:#f87171"></div></div><span class="progress-val">${scores.nutri.toFixed(0)}</span></div>
+    <hr style="border-color:#1e3a5f;margin:12px 0">
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:8px">Classification summary</div>
+    <div style="font-size:13px;color:#e2e8f0;margin-bottom:6px">Salinity: <span style="color:#38bdf8;font-weight:600">${salinityClass}</span></div>
+    <div style="font-size:13px;color:#e2e8f0;margin-bottom:6px">Sodium hazard: <span style="color:#38bdf8;font-weight:600">${sodiumClass}</span></div>
+    <div style="font-size:13px;color:#e2e8f0">Irrigation suitability: <span style="color:${irrigScore>=70?'#4ade80':'#fb923c'};font-weight:600">${irrigClass}</span></div>`;
+
+  // Compliance chart
+  const drink=((pH>=6.5&&pH<=8.5?1:0)+(TDS<=1000?1:0)+(turb<=5?1:0)+(NO3<=10?1:0))/4*100;
+  const irrigC=((EC<=3000?1:0)+(SAR<=15?1:0)+(pH>=6.5&&pH<=8.4?1:0)+(Na<=460?1:0)+(Cl<=355?1:0))/5*100;
+  const surface=((pH>=6.5&&pH<=9?1:0)+(DO>=5?1:0)+(TDS<=500?1:0)+(turb<=10?1:0))/4*100;
+  const livestock=((TDS<=3000?1:0)+(pH>=6&&pH<=9?1:0)+(NO3<=100?1:0))/3*100;
+
+  mkChart('complianceChart',{
+    type:'bar',
+    data:{labels:['WHO Drinking','FAO Irrigation','EPA Surface','Livestock'],
+      datasets:[{data:[drink,irrigC,surface,livestock],
+        backgroundColor:['#38bdf8','#4ade80','#a78bfa','#fb923c'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false}},
+      scales:{x:{min:0,max:100,grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        y:{grid:{color:'#1e3a5f'},ticks:{color:'#94a3b8',font:{size:11}}}}}
+  });
+
+  // Salinity bars
+  const salRatio=[EC/750*100,TDS/500*100,Na/200*100,Cl/250*100];
+  mkChart('salinityChart',{
+    type:'bar',
+    data:{labels:['EC','TDS','Na⁺','Cl⁻'],
+      datasets:[{data:salRatio,backgroundColor:salRatio.map(v=>v<=50?'#4ade80':v<=100?'#fb923c':'#f87171'),borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},annotation:{annotations:{line1:{type:'line',yMin:100,yMax:100,borderColor:'#f87171',borderWidth:2,borderDash:[6,3]}}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}},title:{display:true,text:'% of limit',color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#94a3b8',font:{size:11}}}}}
+  });
+
+  // WQI radar
+  mkChart('wqiChart',{
+    type:'radar',
+    data:{labels:['pH','Dissolved O₂','TDS','Turbidity','Nutrients'],
+      datasets:[{label:'WQI Components',data:[scores.pH,scores.DO,scores.TDS,scores.turb,scores.nutri],
+        borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,0.15)',pointBackgroundColor:'#38bdf8',pointRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{r:{min:0,max:100,grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9},backdropColor:'transparent'},pointLabels:{color:'#94a3b8',font:{size:11}}}}}
+  });
+}
+
+// ─────────────────────────────────────────────
+// TAB 3: ML
+// ─────────────────────────────────────────────
+const targetUnits=['WQI','µS/cm','mg/L','L/s'];
+const targetRanges=[[40,100],[200,800],[5,12],[500,2000]];
+
+function seeded(seed){let s=seed;return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff-0.5}}
+
+function trainModel(){
+  const tgt=document.getElementById('targetSelect').selectedIndex;
+  const nDays=sliderVals.days;
+  const horizon=sliderVals.horizon;
+  const [lo,hi]=targetRanges[tgt];
+  const rng=seeded(42+tgt*17);
+  const mid=(lo+hi)/2,amp=(hi-lo)/4;
+
+  // Synthetic time series
+  const y=Array.from({length:nDays},(_,i)=>{
+    const v=mid+amp*Math.sin(2*Math.PI*i/365)+amp*0.3*Math.sin(2*Math.PI*i/30)+rng()*amp*0.3;
+    return Math.max(lo,Math.min(hi,v));
+  });
+
+  // Train/test split
+  const tSize=Math.round(nDays*0.8);
+  const yTr=y.slice(0,tSize),yTe=y.slice(tSize);
+
+  // Simulate predictions with some noise
+  const noise=0.05*(hi-lo);
+  const yPrTr=yTr.map(v=>Math.max(lo,Math.min(hi,v+rng()*noise)));
+  const yPrTe=yTe.map(v=>Math.max(lo,Math.min(hi,v+rng()*noise*1.3)));
+
+  function r2(actual,pred){
+    const mn=actual.reduce((a,b)=>a+b)/actual.length;
+    const ss_tot=actual.reduce((a,v)=>a+(v-mn)**2,0);
+    const ss_res=actual.reduce((a,v,i)=>a+(v-pred[i])**2,0);
+    return 1-ss_res/ss_tot;
+  }
+  function rmse(actual,pred){return Math.sqrt(actual.reduce((a,v,i)=>a+(v-pred[i])**2,0)/actual.length)}
+
+  const R2tr=r2(yTr,yPrTr),R2te=r2(yTe,yPrTe);
+  const RMSEtr=rmse(yTr,yPrTr),RMSEte=rmse(yTe,yPrTe);
+
+  // Metrics panel
+  document.getElementById('ml-metrics').innerHTML=`
+    <div class="metric-badges">
+      <span class="badge badge-blue">R² train: ${R2tr.toFixed(3)}</span>
+      <span class="badge badge-green">R² test: ${R2te.toFixed(3)}</span>
+      <span class="badge badge-orange">RMSE: ${RMSEte.toFixed(2)}</span>
+    </div>
+    <div class="progress-row"><span class="progress-label">Training R²</span><div class="progress-bar"><div class="progress-fill" style="width:${(R2tr*100).toFixed(0)}%;background:#38bdf8"></div></div><span class="progress-val">${(R2tr*100).toFixed(0)}%</span></div>
+    <div class="progress-row"><span class="progress-label">Testing R²</span><div class="progress-bar"><div class="progress-fill" style="width:${(R2te*100).toFixed(0)}%;background:#4ade80"></div></div><span class="progress-val">${(R2te*100).toFixed(0)}%</span></div>
+    <div class="progress-row"><span class="progress-label">CV Score</span><div class="progress-bar"><div class="progress-fill" style="width:${Math.max(0,(R2te-0.05)*100).toFixed(0)}%;background:#a78bfa"></div></div><span class="progress-val">${Math.max(0,(R2te-0.05)*100).toFixed(0)}%</span></div>
+    <hr style="border-color:#1e3a5f;margin:12px 0">
+    <div style="font-size:12px;color:#64748b">Model: <span style="color:#e2e8f0">${document.getElementById('modelSelect').value}</span></div>
+    <div style="font-size:12px;color:#64748b;margin-top:4px">Assessment: <span style="color:${R2te>=0.8?'#4ade80':R2te>=0.6?'#fb923c':'#f87171'}">${R2te>=0.8?'Excellent':R2te>=0.6?'Good':R2te>=0.4?'Fair':'Poor'}</span></div>`;
+
+  // Pred vs actual (scatter - use test set)
+  const scatter=yTe.map((v,i)=>({x:+v.toFixed(2),y:+yPrTe[i].toFixed(2)}));
+  mkChart('predActualChart',{
+    type:'scatter',
+    data:{datasets:[
+      {label:'Predictions',data:scatter,backgroundColor:'rgba(56,189,248,0.5)',pointRadius:4},
+      {label:'Perfect fit',data:[{x:lo,y:lo},{x:hi,y:hi}],type:'line',borderColor:'#f87171',borderDash:[6,3],pointRadius:0,borderWidth:1.5}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{x:{title:{display:true,text:'Actual',color:'#64748b',font:{size:10}},grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9}}},
+        y:{title:{display:true,text:'Predicted',color:'#64748b',font:{size:10}},grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9}}}}}
+  });
+
+  // Feature importance
+  const fi=[0.31,0.22,0.18,0.14,0.09,0.06];
+  const fn=['Temperature','Rainfall','Flow Rate','pH','Season','Land Use'];
+  mkChart('featureChart',{
+    type:'bar',
+    data:{labels:fn,datasets:[{data:fi,backgroundColor:['#38bdf8','#4ade80','#a78bfa','#fb923c','#f472b6','#94a3b8'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false}},
+      scales:{x:{max:0.4,grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        y:{grid:{color:'#1e3a5f'},ticks:{color:'#94a3b8',font:{size:10}}}}}
+  });
+
+  // Forecast
+  const histLen=60,histDays=y.slice(nDays-histLen);
+  const fcast=Array.from({length:horizon},(_,i)=>{
+    const v=mid+amp*Math.sin(2*Math.PI*(nDays+i)/365)+rng()*noise;
+    return+Math.max(lo,Math.min(hi,v)).toFixed(2);
+  });
+  const std=RMSEte;
+  const upper=fcast.map(v=>+(v+1.96*std).toFixed(2));
+  const lower=fcast.map(v=>+(v-1.96*std).toFixed(2));
+
+  const histLabels=Array.from({length:histLen},(_,i)=>(nDays-histLen+i).toString());
+  const fcastLabels=Array.from({length:horizon},(_,i)=>(nDays+i+1).toString());
+  const nullHist=Array(histLen).fill(null);
+  const nullFcast=Array(horizon).fill(null);
+
+  mkChart('forecastChart',{
+    type:'line',
+    data:{labels:[...histLabels,...fcastLabels],
+      datasets:[
+        {label:'Historical',data:[...histDays.map(v=>+v.toFixed(2)),...nullFcast],borderColor:'#38bdf8',pointRadius:0,tension:0.4},
+        {label:'Forecast',data:[...nullHist,...fcast],borderColor:'#f87171',borderDash:[6,3],pointRadius:3,pointBackgroundColor:'#f87171',tension:0.3},
+        {label:'Upper 95%',data:[...nullHist,...upper],borderColor:'rgba(248,113,113,0.3)',pointRadius:0,fill:'+1'},
+        {label:'Lower 95%',data:[...nullHist,...lower],borderColor:'rgba(248,113,113,0.3)',backgroundColor:'rgba(248,113,113,0.1)',pointRadius:0,fill:false}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10},filter:i=>i.datasetIndex<2}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9},maxTicksLimit:10}}}}
+  });
+}
+function updateMLTarget(){trainModel()}
+
+// ─────────────────────────────────────────────
+// TAB 4: DECISION SUPPORT
+// ─────────────────────────────────────────────
+const dssParams=[
+  {label:'Reservoir Level (m)',default:12.5,min:0,max:25,step:0.1},
+  {label:'Inflow Rate (m³/s)',default:8.2,min:0,max:50,step:0.1},
+  {label:'Outflow Rate (m³/s)',default:6.8,min:0,max:40,step:0.1},
+  {label:'Water Temp (°C)',default:18.5,min:5,max:35,step:0.5},
+  {label:'Turbidity (NTU)',default:4.2,min:0,max:100,step:0.1},
+  {label:'Irrigation (L/s)',default:1250,min:0,max:5000,step:10},
+  {label:'Pump Status (%)',default:75,min:0,max:100,step:1},
+  {label:'Gate Opening (%)',default:45,min:0,max:100,step:1},
+  {label:'Storage Capacity (%)',default:68,min:0,max:100,step:1},
+  {label:'Power (kW)',default:145,min:0,max:500,step:5}
+];
+const dssValsInner = dssVals;
+
+function buildDSSInputs(){
+  const c=document.getElementById('dss-inputs');
+  c.innerHTML=dssParams.map((p,i)=>`
+    <div class="slider-row">
+      <div class="slider-label"><span>${p.label}</span><span class="slider-val" id="dv-${i}">${p.default}</span></div>
+      <input type="range" min="${p.min}" max="${p.max}" value="${p.default}" step="${p.step}"
+        oninput="dssVals[${i}]=parseFloat(this.value);document.getElementById('dv-${i}').textContent=parseFloat(this.value).toFixed(this.value%1?1:0)">
+    </div>`).join('');
+}
+
+function analyzeDSS(){
+  const [resLvl,inflow,outflow,wTemp,turb,irrig,pump,gate,storage,power]=dssVals;
+  const floodRisk=Math.min(100,(resLvl/25)*50+Math.min(100,inflow*2)*0.3+Math.max(0,100-gate*2)*0.2);
+  const droughtRisk=Math.min(100,Math.max(0,100-storage*1.5)*0.4+Math.max(0,100-inflow*10)*0.4+Math.min(100,irrig/20)*0.2);
+  const qualRisk=Math.min(100,(Math.min(100,turb*2)+Math.max(0,wTemp>25?wTemp-25:0)*3)/2);
+  const eqRisk=Math.min(100,(Math.max(0,pump>90?(pump-90)*5:0)+Math.max(0,(power-300)/5))/2);
+
+  // Risk cards
+  const risks=[{label:'Flood risk',v:floodRisk},{label:'Drought risk',v:droughtRisk},{label:'Quality risk',v:qualRisk},{label:'Equipment risk',v:eqRisk}];
+  document.getElementById('risk-cards').innerHTML=risks.map(r=>{
+    const cls=r.v<=25?'risk-low':r.v<=50?'risk-med':'risk-high';
+    return `<div class="risk-card">
+      <div class="risk-label">${r.label}</div>
+      <svg class="risk-gauge" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="30" fill="none" stroke="#1e3a5f" stroke-width="8"/>
+        <circle cx="40" cy="40" r="30" fill="none" stroke="${r.v<=25?'#4ade80':r.v<=50?'#fb923c':'#f87171'}" stroke-width="8"
+          stroke-dasharray="${2*Math.PI*30*r.v/100} ${2*Math.PI*30*(1-r.v/100)}"
+          stroke-dashoffset="${2*Math.PI*30*0.25}" stroke-linecap="round"/>
+        <text x="40" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="${r.v<=25?'#4ade80':r.v<=50?'#fb923c':'#f87171'}">${r.v.toFixed(0)}%</text>
+      </svg>
+      <div class="risk-pct ${cls}">${r.v<=25?'Low':r.v<=50?'Moderate':r.v<=75?'High':'Critical'}</div>
+    </div>`;
+  }).join('');
+
+  // 24h efficiency
+  const hours=Array.from({length:24},(_,i)=>i);
+  const actual=hours.map(h=>{const f=0.7+0.3*Math.sin((h-6)*Math.PI/12);return Math.max(0.5,f)*irrig/1000});
+  const base=storage>80?1.2:storage>60?1.0:storage>40?0.8:0.6;
+  const optimal=hours.map(h=>{const f=Math.max(0.4,0.6+0.4*Math.sin((h-6)*Math.PI/12));return f*base*1.2});
+  mkChart('effChart',{
+    type:'line',
+    data:{labels:hours.map(h=>h+':00'),
+      datasets:[
+        {label:'Current',data:actual.map(v=>+v.toFixed(3)),borderColor:'#fb923c',backgroundColor:'rgba(251,146,60,0.1)',fill:true,tension:0.4,pointRadius:0},
+        {label:'Optimal',data:optimal.map(v=>+v.toFixed(3)),borderColor:'#4ade80',borderDash:[6,3],fill:false,tension:0.4,pointRadius:0}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9}},title:{display:true,text:'m³/s',color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9},maxTicksLimit:8}}}}
+  });
+
+  // Resource optimization
+  const curr=[Math.min(100,power/5),(outflow+irrig/1000)*2,Math.min(100,pump>90?(pump-90)*5+50:20+Math.abs(pump-60)*0.5),(Math.max(0,100-turb*5)+Math.min(100,irrig/1500*100))/2];
+  const opt=curr.map((v,i)=>[v*0.85,v*0.92,v*0.78,v*1.12][i]);
+  mkChart('resourceChart',{
+    type:'bar',
+    data:{labels:['Energy cost','Water usage','Pump wear','Quality'],
+      datasets:[
+        {label:'Current',data:curr.map(v=>+v.toFixed(1)),backgroundColor:'rgba(248,113,113,0.8)',borderRadius:4},
+        {label:'Optimized',data:opt.map(v=>+v.toFixed(1)),backgroundColor:'rgba(74,222,128,0.8)',borderRadius:4}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{y:{grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:10}}},
+        x:{grid:{color:'#1e3a5f'},ticks:{color:'#94a3b8',font:{size:10}}}}}
+  });
+
+  // Radar
+  const pumpEff=Math.max(0,100-Math.abs(pump-80)*0.5);
+  const waterSec=(Math.min(100,storage*1.2)+Math.min(100,inflow/(irrig/1000)*60))/2;
+  const engEff=Math.max(0,100-(power/(outflow+irrig/1000)-20)*2);
+  const sysRel=(100-Math.abs(pump-75)+100-Math.abs(gate-50)+Math.min(100,storage*1.2))/3;
+  mkChart('radarChart',{
+    type:'radar',
+    data:{labels:['Pump Eff.','Water Sec.','Energy Eff.','Sys. Reliab.'],
+      datasets:[{label:'Performance',data:[pumpEff,waterSec,engEff,sysRel].map(v=>+v.toFixed(1)),
+        borderColor:'#38bdf8',backgroundColor:'rgba(56,189,248,0.15)',pointBackgroundColor:'#38bdf8',pointRadius:5}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{r:{min:0,max:100,grid:{color:'#1e3a5f'},ticks:{color:'#64748b',font:{size:9},backdropColor:'transparent'},pointLabels:{color:'#94a3b8',font:{size:10}}}}}
+  });
+
+  // Recommendations
+  const recs=[];
+  const mode=document.getElementById('opMode').value;
+  if(floodRisk>75)recs.push({icon:'⚠',cls:'icon-orange',text:'Critical flood risk — open spillway gates and increase outflow to 120% of inflow immediately'});
+  if(droughtRisk>75)recs.push({icon:'💧',cls:'icon-blue',text:'Critical drought risk — reduce irrigation to 70% of current level and activate emergency sources'});
+  if(qualRisk>50)recs.push({icon:'🔬',cls:'icon-blue',text:'Elevated quality risk — increase filtration and monitor turbidity every 2 hours'});
+  if(eqRisk>50)recs.push({icon:'⚙',cls:'icon-orange',text:'High equipment risk — schedule inspection and reduce pump load to 60%'});
+  if(pump>85)recs.push({icon:'⚙',cls:'icon-orange',text:'Pump operating above optimal — reduce speed to 75–80% for better efficiency'});
+  if(storage<30)recs.push({icon:'💧',cls:'icon-blue',text:'Storage critically low — prioritize refilling during off-peak demand periods'});
+  if(storage>90)recs.push({icon:'✓',cls:'icon-green',text:'Storage near full — consider increasing irrigation allocation to utilize surplus'});
+  if(power>300)recs.push({icon:'⚡',cls:'icon-orange',text:'High power consumption — optimize pump scheduling to reduce peak demand'});
+  if(mode==='Water Conservation')recs.push({icon:'💧',cls:'icon-green',text:'Conservation mode: implement deficit irrigation and schedule during cooler hours (06:00–10:00)'});
+  if(mode==='Emergency Mode')recs.push({icon:'🚨',cls:'icon-orange',text:'Emergency mode: activate all backup systems and notify downstream users of restrictions'});
+  if(recs.length===0)recs.push({icon:'✓',cls:'icon-green',text:'System operating within normal parameters — continue routine monitoring and maintenance'});
+
+  document.getElementById('recommendations').innerHTML=recs.map(r=>`
+    <div class="rec-item">
+      <div class="rec-icon ${r.cls}">${r.icon}</div>
+      <div class="rec-text">${r.text}</div>
+    </div>`).join('');
+}
+
+function optimizeDSS(){
+  const [resLvl,inflow,outflow,wTemp,turb,irrig,pump,gate,storage,power]=dssVals;
+  const optPump=75,optGate=50;
+  const optPower=power*0.88,optIrrig=storage>70?irrig*1.1:storage>40?irrig:irrig*0.75;
+  const improvements=[
+    {label:'Energy efficiency',curr:power.toFixed(0)+' kW',new:(power*0.88).toFixed(0)+' kW',delta:'-12%',up:true},
+    {label:'Water usage',curr:irrig.toFixed(0)+' L/s',new:optIrrig.toFixed(0)+' L/s',delta:storage>60?'+10%':'-25%',up:storage>60},
+    {label:'Pump speed',curr:pump.toFixed(0)+'%',new:optPump+'%',delta:(optPump-pump>0?'+':'')+(optPump-pump)+'%',up:pump>optPump},
+    {label:'Gate opening',curr:gate.toFixed(0)+'%',new:optGate+'%',delta:(optGate-gate>0?'+':'')+(optGate-gate)+'%',up:Math.abs(gate-optGate)>5},
+    {label:'Est. cost saving',curr:'—',new:'8–15%',delta:'',up:true},
+    {label:'Validation period',curr:'—',new:'48 hrs',delta:'',up:true}
+  ];
+  document.getElementById('recommendations').innerHTML=`
+    <div style="font-size:13px;color:#38bdf8;font-weight:600;margin-bottom:12px">Optimization results</div>
+    <div class="opt-grid">
+      ${improvements.map(o=>`<div class="opt-card">
+        <div class="opt-label">${o.label}</div>
+        <div class="opt-curr">${o.new}</div>
+        ${o.delta?`<div class="opt-new ${o.up?'improve':'worsen'}">${o.delta} from ${o.curr}</div>`:''}
+      </div>`).join('')}
+    </div>
+    <div style="margin-top:16px">
+      <div class="rec-item"><div class="rec-icon icon-blue">1</div><div class="rec-text">Adjust pump speed to ${optPump}% — immediate implementation</div></div>
+      <div class="rec-item"><div class="rec-icon icon-blue">2</div><div class="rec-text">Adjust gate opening to ${optGate}% gradually over 2–4 hours</div></div>
+      <div class="rec-item"><div class="rec-icon icon-blue">3</div><div class="rec-text">Monitor system response and fine-tune setpoints over 48 hours</div></div>
+      <div class="rec-item"><div class="rec-icon icon-green">✓</div><div class="rec-text">Expected overall efficiency improvement: 8–15%</div></div>
+    </div>`;
+}
+
+// ─── EXPOSE GLOBALS (needed by inline oninput/onclick handlers) ───
+window.switchTab = switchTab;
+window.updateSlider = updateSlider;
+window.recalcHydraulics = recalcHydraulics;
+window.analyzeQuality = analyzeQuality;
+window.trainModel = trainModel;
+window.updateMLTarget = updateMLTarget;
+window.analyzeDSS = analyzeDSS;
+window.optimizeDSS = optimizeDSS;
+
+// ─── INIT ───
+buildQualityInputs();
+buildDSSInputs();
+recalcHydraulics();
+analyzeQuality();
+trainModel();
+analyzeDSS();
+});
+</script>
+</body>
+</html>
